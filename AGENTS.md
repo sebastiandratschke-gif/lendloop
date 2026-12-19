@@ -20,7 +20,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 # LendLoop — Handoff / Project State
 
-> As of: 19.12.2026 — **all three assignment steps are implemented and build cleanly.** The entire project (UI copy, backend error messages, config file comments, all docs) is in English, matching the Fluence briefing. Same day: real Clerk test keys entered in `.env.local`, dev server restarted and verified (`GET / → HTTP 200`), git repository initialized and pushed to GitHub.
+> As of: 19.12.2026 — **all three assignment steps are implemented and build cleanly.** The entire project (UI copy, backend error messages, config file comments, all docs) is in English, matching the Fluence briefing. Same day: real Clerk test keys entered in `.env.local`, dev server restarted and verified (`GET / → HTTP 200`), git repository initialized and pushed to GitHub (commits `e082926`, `858cd52`).
 
 ## 1. What is LendLoop?
 
@@ -46,6 +46,7 @@ signing and idempotency.
 - All 3 workflow JSONs in `n8n-workflows/` ✅ valid JSON
 - `docker compose config` ✅
 - No German leftovers in `src/`, `convex/` or the config files ✅
+- Dev server restarted + `GET /` → HTTP 200 verified (19.12.2026) ✅
 
 ## 4. File map
 
@@ -64,9 +65,11 @@ signing and idempotency.
 - **Ops**: `docker-compose.yml`, `.env.example` (template),
   `.env` (placeholders! -> section 7), `.env.local` (real Clerk test
   keys since 19.12.2026, see section 7), `README.md`.
-  **Git:** repository initialized on 19.12.2026 (root commit
-  `e082926`), branch `main`, remote `origin` =
+  **Git:** repository initialized on 19.12.2026, branch `main`,
+  remote `origin` =
   `https://github.com/sebastiandratschke-gif/lendloop.git` (pushed).
+  Commits: `e082926` (feat: initial platform) + `858cd52`
+  (docs: handoff update); HEAD `858cd52`, working tree clean.
   Secrets stay local: `.env*` is gitignored (only `.env.example` is
   committed).
 
@@ -159,9 +162,11 @@ docker compose up -d   # start n8n (port 5678)
    `CLERK_JWT_ISSUER_DOMAIN` → `https://viable-swine-4807.clerk.accounts.dev`.
    `.env` (n8n container) still needs real values (HMAC secret via
    `openssl rand -hex 32`).
-2. `npx convex dev` -> create deployment `lendloop` (writes
-   `CONVEX_DEPLOYMENT`/`NEXT_PUBLIC_CONVEX_URL`, pushes schema +
-   functions, overwrites `_generated/`).
+2. Convex deployment already exists (19.12.2026): `.env.local` holds
+   `CONVEX_DEPLOYMENT=dev:frugal-raven-100` (team:
+   sebastiandratschke, project: lendloop-fluence) and
+   `NEXT_PUBLIC_CONVEX_URL`. Verify schema + functions are pushed
+   via `npx convex dev` (regenerates `_generated/`).
 3. Set Convex env: `CLERK_JWT_ISSUER_DOMAIN`, `N8N_WEBHOOK_BASE_URL`,
    `N8N_SHARED_HMAC_SECRET`.
 4. Set up an admin: Convex dashboard -> `users` -> `role: "admin"`
