@@ -20,7 +20,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 # LendLoop — Handoff / Project State
 
-> As of: 19.12.2026 — **all three assignment steps are implemented and build cleanly.** The entire project (UI copy, backend error messages, config file comments, all docs) is in English, matching the Fluence briefing. Same day: real Clerk test keys entered in `.env.local`, dev server restarted and verified (`GET / → HTTP 200`).
+> As of: 19.12.2026 — **all three assignment steps are implemented and build cleanly.** The entire project (UI copy, backend error messages, config file comments, all docs) is in English, matching the Fluence briefing. Same day: real Clerk test keys entered in `.env.local`, dev server restarted and verified (`GET / → HTTP 200`), git repository initialized and pushed to GitHub.
 
 ## 1. What is LendLoop?
 
@@ -64,8 +64,11 @@ signing and idempotency.
 - **Ops**: `docker-compose.yml`, `.env.example` (template),
   `.env` (placeholders! -> section 7), `.env.local` (real Clerk test
   keys since 19.12.2026, see section 7), `README.md`.
-  **Note: this directory is NOT a git repository** (verified
-  19.12.2026) — edits only, no commits possible.
+  **Git:** repository initialized on 19.12.2026 (root commit
+  `e082926`), branch `main`, remote `origin` =
+  `https://github.com/sebastiandratschke-gif/lendloop.git` (pushed).
+  Secrets stay local: `.env*` is gitignored (only `.env.example` is
+  committed).
 
 ## 5. CRITICAL: Non-obvious decisions & pitfalls
 
