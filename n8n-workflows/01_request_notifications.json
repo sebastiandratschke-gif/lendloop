@@ -1,0 +1,233 @@
+{
+  "name": "LendLoop - Request Notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "loan-event",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "11f0a1b0-0001-4000-8000-000000000001",
+      "name": "Webhook: loan-event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-900, 300],
+      "webhookId": "11f0a1b0-0001-4000-8000-00000000000a"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Verifies the HMAC-SHA256 signature of the Convex webhook.\n// Canonical string: '<timestamp>.<raw-body>'\nconst crypto = require('crypto');\nconst secret = $env.N8N_SHARED_HMAC_SECRET;\nconst timestamp = String($request.headers['x-lendloop-timestamp'] || '');\nconst signature = String($request.headers['x-lendloop-signature'] || '');\nconst rawBody = $request.rawBody || '';\n\nlet valid = false;\nif (secret && timestamp && signature && rawBody) {\n  const expected = crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.${rawBody}`)\n    .digest('hex');\n  const expectedBuf = Buffer.from(expected);\n  const providedBuf = Buffer.from(signature);\n  // Replay protection: timestamp may be at most 5 minutes old\n  const withinWindow = Math.abs(Date.now() - Number(timestamp)) <= 5 * 60 * 1000;\n  valid =\n    withinWindow &&\n    expectedBuf.length === providedBuf.length &&\n    crypto.timingSafeEqual(expectedBuf, providedBuf);\n}\n\n// Response to Convex: 200 for a valid signature, 401 otherwise\n$respond({ statusCode: valid ? 200 : 401, body: { ok: valid } });\n\nreturn [{ json: { valid, event: $json, receivedAt: new Date().toISOString() } }];"
+      },
+      "id": "11f0a1b0-0001-4000-8000-000000000002",
+      "name": "Verify HMAC signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-640, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "11f0a1b0-0001-4000-8000-0000000000b1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11f0a1b0-0001-4000-8000-000000000003",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-380, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Pass through only the minimal fields required -\n// deliberately NO emails, descriptions or Clerk IDs.\nconst e = $json.event;\nreturn [{\n  json: {\n    eventType: e.eventType,\n    status: e.status,\n    loanId: e.loanId,\n    toolName: e.toolName,\n    toolCategory: e.toolCategory,\n    ownerId: e.ownerId,\n    borrowerId: e.borrowerId,\n    startDate: e.startDate,\n    endDate: e.endDate,\n    timestamp: e.timestamp,\n  },\n}];"
+      },
+      "id": "11f0a1b0-0001-4000-8000-000000000004",
+      "name": "Build minimal payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-120, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "11f0a1b0-0001-4000-8000-0000000000b2",
+              "leftValue": "={{ $env['N8N_NOTIFY_WEBHOOK_URL'] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11f0a1b0-0001-4000-8000-000000000005",
+      "name": "Notify endpoint configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [140, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env['N8N_NOTIFY_WEBHOOK_URL'] }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-LendLoop-Source",
+              "value": "n8n-request-notifications"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "11f0a1b0-0001-4000-8000-000000000006",
+      "name": "Send notification (HTTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 200]
+    },
+    {
+      "parameters": {},
+      "id": "11f0a1b0-0001-4000-8000-000000000007",
+      "name": "Log only (no endpoint)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [400, 460]
+    },
+    {
+      "parameters": {},
+      "id": "11f0a1b0-0001-4000-8000-000000000008",
+      "name": "Dropped (invalid signature)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [-380, 560]
+    },
+    {
+      "parameters": {
+        "content": "## LendLoop: Request Notifications\n\nReceives the HMAC-signed webhooks from Convex (path `/webhook/loan-event`), verifies the signature and notifies on new requests or status changes.\n\n**Configuration:**\n- `N8N_SHARED_HMAC_SECRET`: identical to Convex (loaded from `.env` via env_file).\n- `N8N_NOTIFY_WEBHOOK_URL` (optional): notification target. Leave empty -> logging only (NoOp).\n\n**Email instead of webhook?** Replace the \"Send notification (HTTP)\" node with an email node (e.g. SMTP/SendGrid) and use the minimal payload fields as a template.\n\n**Test URL:** http://localhost:5678/webhook-test/loan-event",
+        "height": 320,
+        "width": 420
+      },
+      "id": "11f0a1b0-0001-4000-8000-000000000009",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-900, 700]
+    }
+  ],
+  "connections": {
+    "Webhook: loan-event": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Build minimal payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dropped (invalid signature)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build minimal payload": {
+      "main": [
+        [
+          {
+            "node": "Notify endpoint configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify endpoint configured?": {
+      "main": [
+        [
+          {
+            "node": "Send notification (HTTP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log only (no endpoint)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

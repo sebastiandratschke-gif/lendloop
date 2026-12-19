@@ -1,0 +1,56 @@
+{
+  "name": "LendLoop - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "33f0a1b0-0003-4000-8000-000000000001",
+      "name": "Catch failed executions",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [-600, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Formats the error, logs it and optionally reports it\n// to a central alert endpoint.\nconst error = $execution.error;\nconst report = {\n  json: {\n    workflowId: $workflow.id,\n    workflowName: $workflow.name,\n    executionId: $execution.id,\n    mode: $execution.mode,\n    lastNodeExecuted: $execution.lastNodeExecuted,\n    errorMessage: error ? error.message : 'Unknown error',\n    time: new Date().toISOString(),\n  },\n};\n\nconsole.error('[LendLoop] Workflow error:', JSON.stringify(report.json, null, 2));\n\nconst alertUrl = $env.N8N_ALERT_WEBHOOK_URL;\nif (alertUrl) {\n  await fetch(alertUrl, {\n    method: 'POST',\n    headers: {\n      'Content-Type': 'application/json',\n      'X-LendLoop-Source': 'n8n-error-handler',\n    },\n    body: JSON.stringify(report.json),\n  }).catch((e) => console.error('Alert delivery failed:', e.message));\n}\n\nreturn [report];"
+      },
+      "id": "33f0a1b0-0003-4000-8000-000000000002",
+      "name": "Format & report error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-340, 300]
+    },
+    {
+      "parameters": {
+        "content": "## LendLoop: Central Error Handler\n\nCatches failed executions of the LendLoop workflows, logs them (console/executions) and optionally reports them to `N8N_ALERT_WEBHOOK_URL` (e.g. Slack/Teams/Discord webhook or your own monitoring endpoint).\n\n**Activation:**\n1. Activate this workflow (toggle in the top right).\n2. In each LendLoop workflow: Settings -> \"Error Workflow\" -> select \"LendLoop - Error Handler\".\n\n**Configuration:**\n- `N8N_ALERT_WEBHOOK_URL` (optional): alert target; leave empty -> logging only.",
+        "height": 300,
+        "width": 460
+      },
+      "id": "33f0a1b0-0003-4000-8000-000000000003",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [100, 300]
+    }
+  ],
+  "connections": {
+    "Catch failed executions": {
+      "main": [
+        [
+          {
+            "node": "Format & report error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

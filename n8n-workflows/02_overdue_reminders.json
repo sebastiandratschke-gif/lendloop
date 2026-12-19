@@ -1,0 +1,212 @@
+{
+  "name": "LendLoop - Overdue Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "22f0a1b0-0002-4000-8000-000000000001",
+      "name": "Daily 08:00 (Europe/Berlin)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-900, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Signs the GET request to Convex.\n// Canonical string: 'GET|/overdue-loans|<timestamp>'\nconst crypto = require('crypto');\nconst timestamp = Date.now().toString();\nconst signature = crypto\n  .createHmac('sha256', $env.N8N_SHARED_HMAC_SECRET)\n  .update(`GET|/overdue-loans|${timestamp}`)\n  .digest('hex');\nreturn [{ json: { signature, timestamp } }];"
+      },
+      "id": "22f0a1b0-0002-4000-8000-000000000002",
+      "name": "Sign GET request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-640, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env['CONVEX_SITE_URL'] }}/overdue-loans",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "22f0a1b0-0002-4000-8000-000000000003",
+      "name": "Fetch overdue loans (Convex)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-380, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Builds TWO idempotent writebacks per overdue loan\n// (loan_overdue + reminder_sent). Each body is signed individually\n// (canonical: '<timestamp>.<body>'). The idempotencyKey contains the\n// date - retries on the same day are discarded by Convex.\nconst crypto = require('crypto');\nconst secret = $env.N8N_SHARED_HMAC_SECRET;\nconst now = Date.now();\nconst day = new Date(now).toISOString().slice(0, 10);\nconst loans = ($json.overdueLoans || []);\n\nconst items = [];\nfor (const loan of loans) {\n  const overdueBody = JSON.stringify({\n    loanId: loan.loanId,\n    eventType: 'loan_overdue',\n    message: `Marked as overdue (${day})`,\n    idempotencyKey: `${loan.loanId}-overdue-${day}`,\n  });\n  const overdueTs = now.toString();\n  const overdueSig = crypto\n    .createHmac('sha256', secret)\n    .update(`${overdueTs}.${overdueBody}`)\n    .digest('hex');\n\n  const reminderBody = JSON.stringify({\n    loanId: loan.loanId,\n    eventType: 'reminder_sent',\n    message: `Reminder sent to borrower (${day})`,\n    idempotencyKey: `${loan.loanId}-reminder-${day}`,\n  });\n  const reminderTs = now.toString();\n  const reminderSig = crypto\n    .createHmac('sha256', secret)\n    .update(`${reminderTs}.${reminderBody}`)\n    .digest('hex');\n\n  items.push({\n    json: {\n      loan,\n      overdueBody,\n      overdueSig,\n      overdueTs,\n      reminderBody,\n      reminderSig,\n      reminderTs,\n    },\n  });\n}\nreturn items;"
+      },
+      "id": "22f0a1b0-0002-4000-8000-000000000004",
+      "name": "Prepare idempotent writebacks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-120, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env['CONVEX_SITE_URL'] }}/reminder-writeback",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.overdueSig }}"
+            },
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.overdueTs }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.overdueBody }}",
+        "options": {}
+      },
+      "id": "22f0a1b0-0002-4000-8000-000000000005",
+      "name": "Writeback: mark overdue (idempotent)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [140, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env['CONVEX_SITE_URL'] }}/reminder-writeback",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.reminderSig }}"
+            },
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.reminderTs }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.reminderBody }}",
+        "options": {}
+      },
+      "id": "22f0a1b0-0002-4000-8000-000000000006",
+      "name": "Writeback: reminder sent (idempotent)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 200]
+    },
+    {
+      "parameters": {
+        "content": "## LendLoop: Overdue Reminders\n\nDaily cron job (08:00 Europe/Berlin, container timezone):\n1. Fetches overdue loans from Convex with a signed GET /overdue-loans.\n2. Writes back `loan_overdue` and `reminder_sent` per loan idempotently (POST /reminder-writeback) - unique idempotencyKey per day, so retries are safe.\n\n**Retry-on-fail** is enabled on workflow level (3 attempts, 60 s apart) - Convex idempotency prevents duplicate processing.\n\n**Sending reminders:** Insert an email/HTTP node before the \"reminder sent\" writeback node (e.g. to `borrowerEmail` from the GET response) - or use `N8N_NOTIFY_WEBHOOK_URL` for a bulk endpoint.",
+        "height": 300,
+        "width": 460
+      },
+      "id": "22f0a1b0-0002-4000-8000-000000000007",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-900, 700]
+    }
+  ],
+  "connections": {
+    "Daily 08:00 (Europe/Berlin)": {
+      "main": [
+        [
+          {
+            "node": "Sign GET request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign GET request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans (Convex)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans (Convex)": {
+      "main": [
+        [
+          {
+            "node": "Prepare idempotent writebacks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare idempotent writebacks": {
+      "main": [
+        [
+          {
+            "node": "Writeback: mark overdue (idempotent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writeback: mark overdue (idempotent)": {
+      "main": [
+        [
+          {
+            "node": "Writeback: reminder sent (idempotent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "retryOnFail": true,
+    "maxTries": 3,
+    "waitBetweenTries": 60000
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
