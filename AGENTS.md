@@ -20,7 +20,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 # LendLoop — Handoff / Project State
 
-> As of: 19.12.2026 — **all three assignment steps are implemented and build cleanly.** The entire project (UI copy, backend error messages, config file comments, all docs) is in English, matching the Fluence briefing. Same day: real Clerk test keys entered in `.env.local`, dev server restarted and verified (`GET / → HTTP 200`), git repository initialized and pushed to GitHub (commits `e082926`, `858cd52`).
+> As of: 19.12.2026 — **all three assignment steps are implemented and build cleanly.** The entire project (UI copy, backend error messages, config file comments, all docs) is in English, matching the Fluence briefing. Same day: real Clerk test keys entered in `.env.local`, dev server restarted and verified (`GET / → HTTP 200`), git repository initialized and pushed to GitHub.
 
 ## 1. What is LendLoop?
 
@@ -47,6 +47,8 @@ signing and idempotency.
 - `docker compose config` ✅
 - No German leftovers in `src/`, `convex/` or the config files ✅
 - Dev server restarted + `GET /` → HTTP 200 verified (19.12.2026) ✅
+- n8n reachable on port 5678 via local `npx n8n`; Docker Desktop not
+  running (compose stack not started) — 19.12.2026
 
 ## 4. File map
 
@@ -68,8 +70,8 @@ signing and idempotency.
   **Git:** repository initialized on 19.12.2026, branch `main`,
   remote `origin` =
   `https://github.com/sebastiandratschke-gif/lendloop.git` (pushed).
-  Commits: `e082926` (feat: initial platform) + `858cd52`
-  (docs: handoff update); HEAD `858cd52`, working tree clean.
+  Initial commit `e082926` (feat: platform), followed by docs/handoff
+  commits; HEAD tracks `origin/main`, working tree clean.
   Secrets stay local: `.env*` is gitignored (only `.env.example` is
   committed).
 
@@ -171,8 +173,10 @@ docker compose up -d   # start n8n (port 5678)
    `N8N_SHARED_HMAC_SECRET`.
 4. Set up an admin: Convex dashboard -> `users` -> `role: "admin"`
    (deliberately no bootstrap function).
-5. `docker compose up -d` -> import & activate the 3 workflows (details
-   in `n8n-workflows/README.md`).
+5. n8n currently runs locally via `npx n8n` on port 5678 (Docker
+   Desktop not running, 19.12.2026). Compose stack: `docker compose
+   up -d` -> import & activate the 3 workflows (details in
+   `n8n-workflows/README.md`).
 6. Clerk dashboard: activate the Convex integration.
 
 ## 8. Possible next steps
